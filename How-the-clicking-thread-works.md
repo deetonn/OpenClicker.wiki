@@ -55,3 +55,9 @@ We check if we're waiting for the thread to exit, if we are, we set `prev_waitin
 
 If `waiting_for_thread_exit` is false, the else branch will hit. We then check if we were previously waiting for the thread to exit via our second variable. This check prevent us from running this every frame. As if the clicker thread isn't running, `rcontext.waiting_for_thread_exit` will be false.
 If we are, we re-enable all buttons and input widgets, then close the handle to the thread.
+
+# What happens when the clicker thread is running?
+
+We hold state within [the renderer](https://github.com/deetonn/OpenClicker/blob/master/OpenClicker/Renderer.hpp) about each widget and button in the window. They can either be `State::Clickable` or `State::Unclickable`. Widgets and certain buttons go to `State::Unclickable` when the clicker is running. 
+
+We do this to avoid race conditions. If the user is editing values while running, something could go wrong. I don't know what, but it just seems right to do this.
