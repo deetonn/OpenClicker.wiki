@@ -1,0 +1,57 @@
+## Why do we use a separate thread?
+
+We use a different thread so that the [sleeps](https://en.cppreference.com/w/cpp/thread/sleep_for) do not cause the GUI to freeze. This other thread can execute its own logic independently from the renderer, leaving no constraints for itself.
+
+## How does the clicking thread sync with the rendering thread?
+
+The clicking thread lives inside of [the renderer](https://github.com/deetonn/OpenClicker/blob/master/OpenClicker/Renderer.hpp) within the struct `RenderingContext`. The type of this value is just `HANDLE` as we use [native windows threads](https://learn.microsoft.com/en-us/windows/win32/procthread/creating-threads). 
+
+The rendering thread is simply the [main thread](https://learn.microsoft.com/en-us/windows/win32/procthread/about-processes-and-threads).
+
+These two are synchronized via the following structs in [the renderer](https://github.com/deetonn/OpenClicker/blob/master/OpenClicker/Renderer.hpp):
+
+```cpp
+// Set to true to stop clicking_thread.
+bool stop_click_threadf{ false };
+bool prev_waiting_for_thread_exit{ false };
+bool waiting_for_thread_exit{ false };
+```
+
+As the comment states, once `stop_click_threadf` is set to true, this signals that the thread just exit cleanly. We don't use [TerminateThread](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-terminatethread) as it's generally bad practice and lazily terminates the thread.
+
+The `stop_click_threadf` is set to `true` once you click the stop button. As seen by this real snippet of the code:
+```cpp
+if (cc_button("Stop (F7)", "Stop auto-clicking.")) {
+    rcontext.stop_click_threadf = true;
+    // The working thread will set the above variable to false once it has exited.
+    // We must disable all buttons until this has happened.
+    rcontext.waiting_for_thread_exit = true;
+
+    rcontext.logln("Signaled clicking thread to exit, please wait...");
+}
+```
+
+The comment there describes what happens next. The clicking thread will set `stop_click_threadf` to `false` once it has successfully exited. After this, the field from before is used, `waiting_for_thread_exit` is set to true. This assignment causes the render loop to execute the following code each frame: 
+```cpp
+if (rcontext.waiting_for_thread_exit) {
+	ImGui::Text("Waiting for clicker thread to exit, please wait...");
+	rcontext.prev_waiting_for_thread_exit = rcontext.waiting_for_thread_exit;
+	rcontext.waiting_for_thread_exit = rcontext.stop_click_threadf == true;
+}
+else {
+	if (rcontext.prev_waiting_for_thread_exit) {
+		rcontext.prev_waiting_for_thread_exit = false;
+		on_stop_enable_input(rcontext);
+		rcontext.set_button_state(Button::Start, State::Clickable);
+		rcontext.set_button_state(Button::Stop, State::Unclickable);
+
+		CloseHandle(rcontext.clicking_thread);
+		rcontext.clicking_thread = INVALID_HANDLE_VALUE;
+	}
+}
+``` 
+
+We check if we're waiting for the thread to exit, if we are, we set `prev_waiting_for_thread_exit` to the current value of `waiting_for_thread_exit`. Having this second variable holding our previous state, allow us to see if the state has changed recently. We then set the current value for `waiting_for_thread_exit` to `rcontext.stop_click_threadf == true`. This expression would evaluate to false if the clicker thread had exited. (Remember, the clicker thread sets this to false upon exiting)
+
+If `waiting_for_thread_exit` is false, the else branch will hit. We then check if we were previously waiting for the thread to exit via our second variable. This check prevent us from running this every frame. As if the clicker thread isn't running, `rcontext.waiting_for_thread_exit` will be false.
+If we are, we re-enable all buttons and input widgets, then close the handle to the thread.
