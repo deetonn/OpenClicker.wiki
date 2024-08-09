@@ -80,3 +80,15 @@ if (GetAsyncKeyState(VK_F7) & 0x8000) {
 ```
 
 As you can see, we basically just simulate what happens when you press stop, but from within the thread. Also, please note that in that if statement, we `break` and don't return. This break causes the `stop_click_threadf` to be set to true once the thread is about to exit!
+
+# How are clicks sent to the operating system? 
+
+This application uses [SendInput](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-sendinput) from the [Windows API](https://learn.microsoft.com/en-us/windows/win32/apiindex/windows-api-list). 
+
+We simply send mouse events inside of an `INPUT` structure, more specifically inside of a [MouseInput](https://learn.microsoft.com/en-us/windows/win32/api/winuser/ns-winuser-mouseinput) structure. 
+
+ * For left mouse, we use `MOUSEEVENTF_LEFTDOWN` & `MOUSEEVENTF_LEFTUP` to simulate keypresses.
+ * For right mouse, we use `MOUSEEVENTF_RIGHTDOWN` & `MOUSEEVENTF_RIGHTUP` to simulate keypresses.
+ * For side buttons, we set the `mouseData` field to the correct `XBUTTON` based on what the user has selected. We then use `MOUSEEVENTF_XDOWN` & `MOUSEEVENTF_XUP` to simulate those keypresses.
+
+If all of that above sounds very confusing, it is, because microsofts naming is a little confusing. Please [read this](https://learn.microsoft.com/en-us/windows/win32/api/winuser/ns-winuser-mouseinput) to learn more.
