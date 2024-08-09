@@ -17,7 +17,7 @@ bool prev_waiting_for_thread_exit{ false };
 bool waiting_for_thread_exit{ false };
 ```
 
-As the comment states, once `stop_click_threadf` is set to true, this signals that the thread just exit cleanly. We don't use [TerminateThread](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-terminatethread) as it's generally bad practice and lazily terminates the thread.
+As the comment states, once `stop_click_threadf` is set to true, this signals that the thread just exit cleanly. We don't use [TerminateThread](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-terminatethread) as [it's generally bad practice and lazily terminates the thread](https://wiki.sei.cmu.edu/confluence/display/c/WIN01-C.+Do+not+forcibly+terminate+execution#:~:text=For%20example%2C%20TerminateThread%20can%20result,lock%20will%20not%20be%20released.).
 
 The `stop_click_threadf` is set to `true` once you click the stop button. As seen by this real snippet of the code:
 ```cpp
