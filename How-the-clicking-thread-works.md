@@ -61,3 +61,22 @@ If we are, we re-enable all buttons and input widgets, then close the handle to 
 We hold state within [the renderer](https://github.com/deetonn/OpenClicker/blob/master/OpenClicker/Renderer.hpp) about each widget and button in the window. They can either be `State::Clickable` or `State::Unclickable`. Widgets and certain buttons go to `State::Unclickable` when the clicker is running. 
 
 We do this to avoid race conditions. If the user is editing values while running, something could go wrong. Let's say the user has filled out their mouse click coordinates to be (0, 0). If the clicking thread is executing, and the user modifies the `y` value to (5). This could lead to us trying to read that address while the cpu is actively modifying it, which is [undefined behaviour](https://en.cppreference.com/w/cpp/language/ub). 
+
+This also serves as a great way of visually notifying the user that the application is doing something. This is also signified by the the `Start` button changing to `Stop (F7)`.
+
+# How does the F7 keybind work to stop the clicking thread?
+
+This is done inside of the actual thread itself. Here is the snippet that handles that:
+```cpp
+if (GetAsyncKeyState(VK_F7) & 0x8000) {
+	// We have to trigger this to sync the UI.
+	info->prev_waiting_for_thread_exit = true;
+	info->waiting_for_thread_exit = false;
+	// Sleep for 100ms to allow the main thread to catch up with changes.
+	std::this_thread::sleep_for(std::chrono::milliseconds(100));
+	// Once we break, we will sync.
+	break;
+}
+```
+
+As you can see, we basically just simulate what happens when you press stop, but from within the thread. Also, please note that in that if statement, we `break` and don't return. This break causes the `stop_click_threadf` to be set to true once the thread is about to exit!
