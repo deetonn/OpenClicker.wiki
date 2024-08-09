@@ -1,1 +1,1 @@
-Go back to the main page [here](https://github.com/deetonn/OpenClicker/wiki)
+Go back to the main page [**here**](https://github.com/deetonn/OpenClicker/wiki)
